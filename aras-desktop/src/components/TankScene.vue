@@ -2,16 +2,27 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createFish, createTank } from '../three/tank';
+import { createTank } from '../three/tank';
+import { createFishBehaviour, type OxygenLevel } from '../three/fishBehaviour';
 import { createAzollaBeds } from '../three/azollaBeds';
 import { createFilters } from '../three/filters';
-import { createWaterPipes } from '../three/waterPipes';
+import { createWaterPipes, type FilterCondition } from '../three/waterPipes';
 import { createAirSystem } from '../three/airSystem';
 
 const host = ref<HTMLDivElement>();
 const gridVisible = ref(true);
 const swimming = ref(true);
+const oxygenLevel = ref<OxygenLevel>('normal');
+const filterCondition = ref<FilterCondition>('normal');
 const error = ref('');
+
+function toggleLowOxygen() {
+  oxygenLevel.value = oxygenLevel.value === 'low' ? 'normal' : 'low';
+}
+
+function toggleFilterCleaning() {
+  filterCondition.value = filterCondition.value === 'needs-cleaning' ? 'normal' : 'needs-cleaning';
+}
 let dispose = () => {};
 let reset = () => {};
 let toggleGrid = () => {};
@@ -83,18 +94,18 @@ onMounted(() => {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const { tank, grid } = createTank();
+  const { tank, grid, setWaterMurkiness: setTankWaterMurkiness } = createTank();
   const tankAssembly = new THREE.Group();
   tankAssembly.name = 'Fish tank assembly';
   tankAssembly.position.set(-3.7, 0, -0.7);
   tankAssembly.add(tank);
   scene.add(tankAssembly);
-  const { rack, beds } = createAzollaBeds();
+  const { rack, beds, setWaterMurkiness: setBedWaterMurkiness } = createAzollaBeds();
   // Keep the short ends forward and the long axis running into the scene.
   rack.rotation.y = Math.PI / 2;
   rack.position.set(1.5, 0, -0.7);
   scene.add(rack);
-  const { array: filters, housings } = createFilters();
+  const { array: filters, housings, setMaintenanceHighlight } = createFilters();
   filters.rotation.y = Math.PI / 2;
   filters.position.set(4.4, 0, -0.7);
   scene.add(filters);
@@ -105,12 +116,8 @@ onMounted(() => {
   const airSystem = createAirSystem(tankAssembly, rack, beds);
   scene.add(airSystem.group);
   toggleGrid = () => { gridVisible.value = !gridVisible.value; grid.visible = gridVisible.value; };
-  const fishes = ['#f48472', '#ed786c', '#ff9b83'].map((color, i) => {
-    const model = createFish(color);
-    model.fish.scale.setScalar(0.95 + i * 0.12);
-    tankAssembly.add(model.fish);
-    return model;
-  });
+  stage = 'building the fish school';
+  const fishBehaviour = createFishBehaviour(tankAssembly);
   const resize = new ResizeObserver(() => {
     const { width, height } = container.getBoundingClientRect();
     if (!width || !height) return;
@@ -132,15 +139,14 @@ onMounted(() => {
     const delta = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05);
     last = now;
     if (swimming.value) elapsed += delta;
-    waterPipes.update(elapsed);
+    waterPipes.update(elapsed, filterCondition.value);
+    const murk = waterPipes.getMurkinessBlend();
+    setTankWaterMurkiness(murk);
+    setBedWaterMurkiness(murk);
+    setMaintenanceHighlight(murk, elapsed);
     airSystem.update(elapsed);
-    fishes.forEach(({ fish, tail }, i) => {
-      const angle = elapsed * (0.19 + i * 0.025) + i * Math.PI * 2 / 3;
-      const radius = 1.65 - i * 0.2;
-      fish.position.set(Math.cos(angle) * radius, 1.15 + i * 0.5 + Math.sin(elapsed * 0.7 + i) * 0.12, Math.sin(angle) * radius);
-      fish.rotation.y = -angle - Math.PI / 2;
-      tail.rotation.y = Math.sin(elapsed * 6 + i) * 0.35;
-    });
+    stage = 'animating the fish behaviour';
+    fishBehaviour.update(elapsed, oxygenLevel.value);
     controls.update();
     stage = 'rendering the scene';
     renderer.render(scene, camera);
@@ -162,12 +168,17 @@ onMounted(() => {
     controls.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
+    const textures = new Set<THREE.Texture>();
     scene.traverse(object => {
-      if (object instanceof THREE.Mesh) {
-        geometries.add(object.geometry);
-        (Array.isArray(object.material) ? object.material : [object.material]).forEach(m => materials.add(m));
+      if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
+        if (object instanceof THREE.Mesh) geometries.add(object.geometry);
+        (Array.isArray(object.material) ? object.material : [object.material]).forEach(m => {
+          materials.add(m);
+          if ('map' in m && m.map instanceof THREE.Texture) textures.add(m.map);
+        });
       }
     });
+    textures.forEach(t => t.dispose());
     geometries.forEach(g => g.dispose());
     materials.forEach(m => m.dispose());
     renderer.dispose();
@@ -186,16 +197,56 @@ onUnmounted(() => dispose());
   <section class="tank-view" aria-label="Aquaponics model preview">
     <div ref="host" class="viewport" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div v-else class="toolbar">
-      <div class="caption"><strong>ARAS system</strong><span>Drag to orbit · Scroll to zoom</span></div>
-      <div class="actions">
-        <button @click="focusBeds()">View beds</button>
-        <button @click="focusFilters()">View filters</button>
-        <button :aria-pressed="gridVisible" @click="toggleGrid()">{{ gridVisible ? 'Hide grid' : 'Show grid' }}</button>
-        <button :aria-pressed="!swimming" @click="swimming = !swimming">{{ swimming ? 'Pause' : 'Resume' }}</button>
-        <button @click="reset()">Reset view</button>
+    <template v-else>
+      <div v-if="oxygenLevel === 'low' || filterCondition === 'needs-cleaning'" class="warning-stack" role="status" aria-live="polite">
+        <div v-if="oxygenLevel === 'low'" class="condition-warning">
+          <span class="warning-icon" aria-hidden="true">⚠</span>
+          <div class="warning-copy">
+            <strong>Simulated warning: Low dissolved oxygen</strong>
+            <span>Animation test · Fish rising to surface and gasping</span>
+          </div>
+        </div>
+        <div v-if="filterCondition === 'needs-cleaning'" class="condition-warning is-filter">
+          <span class="warning-icon" aria-hidden="true">⚠</span>
+          <div class="warning-copy">
+            <strong>Simulated warning: Filters need cleaning</strong>
+            <span>Animation test · Murky brown water circulating through tank, beds, and pipes</span>
+          </div>
+        </div>
       </div>
-    </div>
+      <div class="toolbar">
+        <div class="caption"><strong>ARAS system</strong><span>Drag to orbit · Scroll to zoom</span></div>
+        <div class="actions">
+          <button
+            type="button"
+            role="switch"
+            class="switch-btn"
+            :class="{ 'is-active': oxygenLevel === 'low' }"
+            :aria-checked="oxygenLevel === 'low'"
+            @click="toggleLowOxygen()"
+          >
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb" /></span>
+            <span>Low oxygen (test): {{ oxygenLevel === 'low' ? 'On' : 'Off' }}</span>
+          </button>
+          <button
+            type="button"
+            role="switch"
+            class="switch-btn"
+            :class="{ 'is-active': filterCondition === 'needs-cleaning' }"
+            :aria-checked="filterCondition === 'needs-cleaning'"
+            @click="toggleFilterCleaning()"
+          >
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb" /></span>
+            <span>Filter cleaning (test): {{ filterCondition === 'needs-cleaning' ? 'On' : 'Off' }}</span>
+          </button>
+          <button type="button" @click="focusBeds()">View beds</button>
+          <button type="button" @click="focusFilters()">View filters</button>
+          <button type="button" :aria-pressed="gridVisible" @click="toggleGrid()">{{ gridVisible ? 'Hide grid' : 'Show grid' }}</button>
+          <button type="button" :aria-pressed="!swimming" @click="swimming = !swimming">{{ swimming ? 'Pause' : 'Resume' }}</button>
+          <button type="button" @click="reset()">Reset view</button>
+        </div>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -211,6 +262,20 @@ onUnmounted(() => dispose());
 button { border: 1px solid #97b5bb; background: #f5fbf2e8; border-radius: 10px; padding: 9px 14px; color: #294b50; cursor: pointer; }
 button:hover { background: white; }
 button:focus-visible { outline: 3px solid #267e95; outline-offset: 3px; }
+.switch-btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.switch-btn.is-active { border-color: #c87628; background: #fff4e4f2; color: #5e330b; }
+.switch-btn.is-active:hover { background: #fff9f0; }
+.switch-track { width: 30px; height: 17px; border-radius: 999px; background: #9db7bc; padding: 2px; display: inline-flex; align-items: center; box-sizing: border-box; transition: background 0.2s ease; }
+.switch-thumb { width: 13px; height: 13px; border-radius: 50%; background: #ffffff; transform: translateX(0); transition: transform 0.2s ease; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.switch-btn.is-active .switch-track { background: #d4741c; }
+.switch-btn.is-active .switch-thumb { transform: translateX(13px); }
+.warning-stack { position: absolute; top: 20px; left: 28px; display: grid; gap: 10px; pointer-events: none; max-width: calc(100% - 56px); }
+.condition-warning { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #cf7d2c; border-radius: 12px; background: #fff7ebf2; color: #59300a; box-shadow: 0 6px 18px rgba(73, 45, 14, 0.12); }
+.condition-warning.is-filter { border-color: #9e6530; background: #faf2e8f5; color: #4d2c10; }
+.warning-icon { font-size: 1.25rem; line-height: 1; color: #c46812; }
+.warning-copy { display: grid; gap: 2px; }
+.warning-copy strong { font-size: 0.9rem; }
+.warning-copy span { font-size: 0.76rem; color: #734519; }
 .error { position: absolute; inset: 30%; color: #6e3434; }
-@media (max-width: 600px) { .toolbar { left: 16px; right: 16px; bottom: 16px; flex-direction: column; align-items: start; } button { padding: 8px 12px; } }
+@media (max-width: 600px) { .warning-stack { top: 14px; left: 16px; max-width: calc(100% - 32px); } .toolbar { left: 16px; right: 16px; bottom: 16px; flex-direction: column; align-items: start; } button { padding: 8px 12px; } }
 </style>

@@ -8,6 +8,12 @@ export function createAzollaBeds() {
   const steel = new THREE.MeshStandardMaterial({ color: '#405560', roughness: 0.55 });
   const trayMaterial = new THREE.MeshStandardMaterial({ color: '#bacbd0', roughness: 0.4 });
   const waterMaterial = new THREE.MeshStandardMaterial({ color: '#479eaa', roughness: 0.25 });
+  const cleanBedWaterColor = new THREE.Color('#479eaa');
+  const murkyBedWaterColor = new THREE.Color('#6b4822');
+  function setWaterMurkiness(blend: number) {
+    const t = THREE.MathUtils.clamp(blend, 0, 1);
+    waterMaterial.color.copy(cleanBedWaterColor).lerp(murkyBedWaterColor, t);
+  }
   const leafMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
   const leafGeometry = new THREE.SphereGeometry(1, 8, 6);
   const width = 4.2;
@@ -87,5 +93,5 @@ export function createAzollaBeds() {
     }
     return { bed, plants, water, ports };
   });
-  return { rack, beds };
+  return { rack, beds, setWaterMurkiness };
 }

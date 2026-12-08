@@ -34,16 +34,31 @@ export function createTank() {
   const water = new THREE.Group();
   water.name = 'Water';
   tank.add(water);
+  const waterSideMaterial = new THREE.MeshBasicMaterial({ color: '#24b8d5', transparent: true, opacity: 0.09,
+    side: THREE.DoubleSide, depthWrite: false });
   const waterSide = mesh(new THREE.CylinderGeometry(2.96, 2.96, 2.65, 96, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#24b8d5', transparent: true, opacity: 0.09,
-      side: THREE.DoubleSide, depthWrite: false }), water, [0, 1.67, 0]);
+    waterSideMaterial, water, [0, 1.67, 0]);
   waterSide.renderOrder = 2;
+  const surfaceMaterial = new THREE.MeshStandardMaterial({ color: '#5bd7e6', transparent: true, opacity: 0.2,
+    roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
   const surface = mesh(new THREE.CircleGeometry(2.96, 96),
-    new THREE.MeshStandardMaterial({ color: '#5bd7e6', transparent: true, opacity: 0.2,
-      roughness: 0.2, side: THREE.DoubleSide, depthWrite: false }), water, [0, 3, 0]);
+    surfaceMaterial, water, [0, 3, 0]);
   surface.rotation.x = -Math.PI / 2;
   surface.castShadow = false;
   surface.renderOrder = 3;
+
+  const cleanSideColor = new THREE.Color('#24b8d5');
+  const murkySideColor = new THREE.Color('#6b451c');
+  const cleanSurfaceColor = new THREE.Color('#5bd7e6');
+  const murkySurfaceColor = new THREE.Color('#7a5328');
+
+  function setWaterMurkiness(blend: number) {
+    const t = THREE.MathUtils.clamp(blend, 0, 1);
+    waterSideMaterial.color.copy(cleanSideColor).lerp(murkySideColor, t);
+    waterSideMaterial.opacity = THREE.MathUtils.lerp(0.09, 0.36, t);
+    surfaceMaterial.color.copy(cleanSurfaceColor).lerp(murkySurfaceColor, t);
+    surfaceMaterial.opacity = THREE.MathUtils.lerp(0.2, 0.54, t);
+  }
 
   const grid = new THREE.Group();
   grid.name = 'Removable protective grid';
@@ -70,7 +85,7 @@ export function createTank() {
       leaf.rotation.z = (j - 1) * 0.45;
     }
   }
-  return { tank, grid, surface };
+  return { tank, grid, surface, setWaterMurkiness };
 }
 
 export function createFish(color: string) {
@@ -92,15 +107,29 @@ export function createFish(color: string) {
   fin([[0, 0], [-0.36, 0.29], [-0.31, 0], [-0.36, -0.29]], tail);
   fin([[-0.38, 0.16], [-0.28, 0.4], [-0.17, 0.35], [-0.08, 0.42], [0.04, 0.36], [0.25, 0.23]], fish);
   fin([[-0.28, -0.18], [-0.14, -0.39], [0.11, -0.25]], fish);
-  for (const side of [-1, 1]) {
+  const pectorals: { fin: THREE.Mesh; side: -1 | 1 }[] = [];
+  for (const side of [-1, 1] as const) {
     const eye = mesh(new THREE.SphereGeometry(0.083, 16, 12), material('#fff5df'), fish, [0.36, 0.09, side * 0.16]);
     eye.scale.z = 0.4;
     mesh(new THREE.SphereGeometry(0.044, 12, 10), material('#192d35'), fish, [0.38, 0.09, side * 0.19]);
     const pectoral = fin([[0.1, 0], [-0.17, -0.22], [-0.21, 0.02]], fish);
     pectoral.position.z = side * 0.19;
     pectoral.rotation.x = side * 0.65;
+    pectorals.push({ fin: pectoral, side });
   }
-  const mouth = mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), finMaterial, fish, [0.57, -0.03, 0]);
+  const mouth = new THREE.Group();
+  mouth.name = 'Fish mouth';
+  mouth.position.set(0.57, -0.03, 0);
   mouth.rotation.y = Math.PI / 2;
-  return { fish, tail };
+  fish.add(mouth);
+  mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), finMaterial, mouth);
+  const mouthCavity = mesh(
+    new THREE.CircleGeometry(0.038, 12),
+    new THREE.MeshBasicMaterial({ color: '#3b1518', side: THREE.DoubleSide }),
+    mouth,
+    [0, 0, -0.002],
+  );
+  mouthCavity.castShadow = false;
+  mouthCavity.visible = false;
+  return { fish, tail, mouth, mouthCavity, pectorals };
 }

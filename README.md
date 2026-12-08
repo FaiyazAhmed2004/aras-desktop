@@ -14,11 +14,13 @@ development phases and acceptance criteria, see
 
 ## Current development status
 
-**Handoff, 13 November 2026:** Initial 3D modelling pass is finished for
-now. See `PROJECT_SPEC.md`, section “Implementation handoff”, for the
-current files, completed features, layout coordinates, checks, known
-limitations, and remaining work. Future models should read that section
-before making changes. Live sensor/simulation services are not implemented.
+**Updated 8 December 2026:** Condition-driven animation tests (fish
+low-oxygen surface gasping and filter-cleaning dirty-water warning) and
+transparent multi-stage water piping are implemented and verified. See
+`PROJECT_SPEC.md`, section “Implementation handoff”, for the current
+files, completed features, layout coordinates, checks, known limitations,
+and remaining work. Future models should read that section before making
+changes. Live sensor/simulation services are not yet implemented.
 
 Final layout correction: tank, rack, and filter-array centres are aligned
 at world Z = -0.7. Earlier “left/front” descriptions below describe the
@@ -38,25 +40,32 @@ the project for reference. Rendering pauses when the document is hidden
 and GPU resources are released when the view is unmounted. This is a
 visual prototype, not live sensor data or a final anatomical fish model.
 
-The next model, `aras-desktop/src/three/azollaBeds.ts`, adds three stacked
+The model in `aras-desktop/src/three/azollaBeds.ts` contains three stacked
 shallow trays with separate water surfaces and instanced floating Azolla
 mats. **View beds** focuses the rack; **Reset view** restores the combined
-tank and bed view. The rack leaves clearance underneath for the future
-air pump. Dimensions remain illustrative pending hardware measurements.
+tank and bed view. The air pump occupies the clearance beneath the rack.
+Dimensions remain illustrative pending hardware measurements.
 
 Confirmed assembly order: beds, filters, air pump, then piping. Physical
 placement is tank → beds → filters, with the air pump underneath the beds.
 Water circulation is separately tank → filters → beds → tank. Air hoses
-run from the air pump to both tank and beds. Water piping now connects
-the tank, sequential filters, and three parallel bed branches. Air piping
-now has its own independent pump and four amber hoses, separate from the
-blue water pipes.
+run from the air pump to both tank and beds. Water piping connects the
+tank, sequential filters, and three parallel bed branches using clear
+acrylic tubes with flowing inner water cores (no external cone markers)
+that visualize water quality across treatment stages: murky brown water
+with suspended waste clumps and dissolved nitrogen (green diamond) and
+phosphorus (violet sphere) ions leaving the tank, progressive solid
+removal across the four filters, clear ion-rich water feeding the Azolla
+beds, and smooth uniform translucent blue water with glossy hollow bubbles
+(no current lines) returning to the tank. Air piping has its own
+independent pump and four solid amber hoses, separate from the water pipes.
 
 `aras-desktop/src/three/waterPipes.ts` adds overhead feed outlets and six
 visible falling streams: three into the beds and three returning to the
 tank. The rack is taller, with the lowest tray above the tank water level;
-all bed return routes descend to outlets above the tank. Flow markers and
-landing ripples follow the existing Pause control. The supply route from
+all bed return routes descend to outlets above the tank. Internal water
+streaks, suspended particles, and landing ripples follow the existing
+Pause control. The supply route from
 the tank through filtration to the elevated beds is schematic: upstream
 pressure/lift is not yet specified or simulated. This is not a pump-free
 closed-loop hydraulic design, and the air pump is not used to lift water.
@@ -70,11 +79,10 @@ hardware status reading.
 
 Four exterior-only cylindrical filter housings now live in
 `aras-desktop/src/three/filters.ts`, on a shared raised platform. **View
-filters** inspects them. The beds sit behind the tank, rotated so their
-short ends face the default camera and their length extends away. The
-camera follows the bottom blue layout sketch with an elevated oblique
-view. The tank sits left/front, the beds to its right and slightly behind,
-and the filter row runs parallel along the far side of the beds.
+filters** inspects them. The tank, beds, and filter row have aligned
+centres. The beds' short ends face forward and their length extends away.
+The camera follows the bottom blue sketch with an elevated oblique view;
+the filter row runs parallel along the far side of the beds.
 Filter internals are deliberately omitted for this assembly pass.
 
 **Starting milestone:** Desktop foundation and modular ARAS visual
@@ -150,15 +158,15 @@ From `aras-desktop/`:
 npm run tauri build
 ```
 
-The production build creates the Windows installer and executable under
-`src-tauri/target/release/bundle/`.
+The production build creates installers under `src-tauri/target/release/bundle/`
+and the executable under `src-tauri/target/release/`.
 
 ## Windows build notes
 
 On a Windows machine, the Tauri desktop build requires the Visual Studio
 C++ Build Tools and the Rust toolchain. In a Developer Command Prompt:
 
-``` powershell
+``` bat
 cd d:\Internship\ARAS-Desktop\aras-desktop
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%
 call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat" -arch=amd64 -host_arch=amd64
@@ -175,7 +183,41 @@ npm run tauri dev
 npm run tauri build
 ```
 
-## Initial implementation priorities
+## Continuing after the modelling handoff
+
+Read the implementation handoff in `PROJECT_SPEC.md` first. The initial
+model assembly and idle animations are implemented; no further modelling
+is currently requested. Confirm the next requested feature before starting
+the remaining roadmap (simulated readings, condition-driven behaviour,
+monitoring, notifications, and educational workflows).
+
+Validation commands, from `aras-desktop/` with Node 24:
+
+``` bash
+npm run build
+node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs
+```
+
+Condition-driven animation passes:
+- `aras-desktop/src/three/fishBehaviour.ts` drives normal mid-water swimming
+  and low-dissolved-oxygen surface-gasping behaviour (rising beneath the
+  surface, pitching nose-up, slowing orbital drift, rhythmic mouth gulping,
+  pectoral fin sculling, and surface gasping ripples). Use the toolbar
+  **Low oxygen (test)** switch to preview the animation and simulated warning.
+- `aras-desktop/src/three/waterPipes.ts` (with murkiness hooks in `tank.ts`,
+  `azollaBeds.ts`, and `filters.ts`) supports a **Filter cleaning (test)**
+  switch and simulated warning that smoothly turns all tank, bed, pipe,
+  stream, and ripple waters murky brown, lets waste solids pass downstream,
+  and highlights the filter collars until monitoring/sensor state is connected.
+
+The committed tests cover negative startup timing, water-flow and
+multi-stage water-quality transitions, dirty-filter murky-water transitions,
+and low-oxygen fish surface-gasping transitions. Earlier air-model checks
+were one-off construction checks, not a committed automated test suite.
+Builds currently warn about a JavaScript chunk exceeding 500 kB; this does
+not fail the build. No new Windows installer was built for these changes.
+
+## Original implementation priorities (roadmap)
 
 1.  Confirm the Tauri/Vue application builds and launches.
 2.  Implement the main window and system-tray behaviour.
@@ -194,8 +236,8 @@ available measurements and communication method are confirmed.
 
 -   Start with one circular fish tank.
 -   Include three rectangular Azolla beds stacked vertically.
--   Place the sequential cylindrical filter array behind the Azolla
-    beds.
+-   Place the sequential cylindrical filter array parallel alongside the
+    far side of the Azolla beds, with all assembly centres aligned.
 -   Place the air pump underneath the Azolla beds.
 -   Water flows from the fish tank to the filters, then to the Azolla
     beds, and returns to the fish tank.

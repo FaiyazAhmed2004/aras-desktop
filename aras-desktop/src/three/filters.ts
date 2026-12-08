@@ -6,6 +6,16 @@ export function createFilters() {
   array.name = 'Four-stage filter array';
   const shell = new THREE.MeshStandardMaterial({ color: '#566574', roughness: 0.55 });
   const trim = new THREE.MeshStandardMaterial({ color: '#8798a6', roughness: 0.4 });
+  const normalTrimColor = new THREE.Color('#8798a6');
+  const warningTrimColor = new THREE.Color('#d67e22');
+  const warningEmissiveColor = new THREE.Color('#9e4b08');
+  function setMaintenanceHighlight(blend: number, time = 0) {
+    const t = THREE.MathUtils.clamp(blend, 0, 1);
+    trim.color.copy(normalTrimColor).lerp(warningTrimColor, t);
+    trim.emissive.copy(warningEmissiveColor);
+    const pulse = 0.65 + 0.35 * Math.sin(time * 3.5);
+    trim.emissiveIntensity = t * 0.55 * pulse;
+  }
   const baseMaterial = new THREE.MeshStandardMaterial({ color: '#b2bec3', roughness: 0.8 });
   function add(parent: THREE.Object3D, name: string, geometry: THREE.BufferGeometry,
     material: THREE.Material, position: [number, number, number]) {
@@ -41,5 +51,5 @@ export function createFilters() {
     }
     return housing;
   });
-  return { array, housings };
+  return { array, housings, setMaintenanceHighlight };
 }

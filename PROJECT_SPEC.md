@@ -8,50 +8,88 @@ phase
 
 ## 1. Project overview
 
-### Implementation handoff — 13 November 2026
+### Implementation handoff — updated 8 December 2026
 
-The user has finished the initial modelling pass and is pausing modelling
-work. Continue from the existing 3D implementation, not the older SVG
-prototype. Artwork refinement remains optional future work; do not start
-another modelling pass without a request.
+Implementation snapshot: 8 December 2026. This handoff reflects the
+condition-driven fish low-oxygen animation, transparent multi-stage water
+piping, and filter-cleaning dirty-water warning implemented and verified
+during this session. Continue from the existing 3D implementation, not the
+older SVG prototype. Do not start another 3D modelling pass without a request.
 
 - Active application: `aras-desktop/` (run npm commands there, not at the
   workspace root). `src/App.vue` opens `src/components/TankScene.vue`.
-- Reusable Three.js procedural meshes: `src/three/tank.ts`,
-  `azollaBeds.ts`, `filters.ts`, `waterPipes.ts`, and `airSystem.ts`.
-  There are no Blender/GLB assets. Old SVG components are retained only
-  as reference and are not the active scene.
-- Built: round transparent tank, protective grid, three swimming fish,
-  three raised Azolla trays, four exterior filter housings, water pipes,
-  falling streams, and an air pump beneath the rack with four independent
-  amber hoses and air-stone bubbles. Blue pipes carry water.
+- Reusable Three.js procedural modules: `src/three/tank.ts`,
+  `fishBehaviour.ts`, `azollaBeds.ts`, `filters.ts`, `waterPipes.ts`, and
+  `airSystem.ts`. There are no Blender/GLB assets. Old SVG components are
+  retained only as reference and are not the active scene.
+- Built:
+  - Round transparent tank (`tank.ts`) with removable protective grid,
+    water-murkiness hook (`setWaterMurkiness`), and three stylized tilapia
+    with exposed mouth (plus hidden inner cavity) and pectoral fin joints.
+  - State-driven fish behaviour (`fishBehaviour.ts`): smooth `1.6s`
+    transitions between `'normal'` mid-water cruising and `'low'` oxygen
+    surface-gasping (rising just beneath `y = 3.0` at separated radii,
+    pitching nose-up in `'YZX'` order, sluggish drift, rhythmic mouth
+    gulping, pectoral fin sculling, and two staggered high-contrast 3D
+    torus surface ripples per fish).
+  - Three raised Azolla trays (`azollaBeds.ts`) with `setWaterMurkiness`.
+  - Four exterior filter housings (`filters.ts`) with pulsing amber collar
+    highlight (`setMaintenanceHighlight`) when cleaning is needed; deeper
+    filter internals remain deferred until modelled after the physical
+    filtration array.
+  - Enlarged transparent clear-acrylic water pipes (`waterPipes.ts`,
+    `PIPE_OUTER_RADIUS = 0.278`, `PIPE_WATER_RADIUS = 0.228`,
+    `STREAM_WATER_RADIUS = 0.132`, no external cone markers) with
+    stage-by-stage water quality: murky brown water with brown waste
+    clumps + emerald-green Nitrogen diamonds + violet Phosphorus spheres
+    leaving the tank, progressive solid removal across Filters 1–4,
+    filtered blue-cyan ion-bearing water feeding the Azolla beds, and
+    uniform smooth translucent blue return water carrying glossy hollow
+    bubble sprites (no scrolling current lines) back to the tank.
+  - Filter-cleaning state (`FilterCondition = 'normal' | 'needs-cleaning'`):
+    smoothly transitions all tank, bed, pipe, falling-stream, and landing-
+    ripple waters to murky brown, reveals bypass waste solids in downstream
+    pipes, and highlights the filter collars.
+  - Independent air pump beneath the rack (`airSystem.ts`) with four solid
+    amber hoses and air-stone bubbles.
 - Final alignment supersedes earlier front/back descriptions: tank,
   beds, and filter-array centres share world Z = -0.7. Their X positions
   are -3.7, 1.5, and 4.4 respectively. Beds and filters rotate Y by PI/2;
   their long axes run parallel. The bottom blue sketch is the reference.
 - Bed base heights are 3.8, 5.3, and 6.8; tank water height is 3.0.
-  All three bed returns descend by gravity and discharge above tank water.
-  Tank wastewater travels near the floor, then rises at the filter inlet.
-  Filtered supply drops into three parallel beds from overhead outlets.
-  Upstream water lift remains unspecified; this is a visual prototype,
-  not a validated hydraulic design. The air pump never moves water.
-- Controls: orbit, zoom, View beds, View filters, Hide grid, Pause,
-  Reset view. Native X hides to the tray; tray click restores, Exit quits.
-- A startup crash was fixed by clamping negative RAF deltas and wrapping
-  flow-marker progress with Euclidean modulo. Preserve these safeguards.
-  Scene failures now report an error rather than silently going blank.
-- Verified: frontend build, water-animation regression, and air-model
-  construction/animation checks. Scene restoration after the crash was
-  visually verified. Latest low wastewater pipe and air system await the
-  user's visual review. A fresh installer has not been built for these changes.
+  All three bed returns descend by gravity and discharge above tank water
+  (return arm at `y = 3.76–3.82`, clearing the `y = 3.45` protective grid).
+  Tank wastewater travels near the floor (`y = 0.31`), then rises at the
+  filter inlet. Filtered supply drops into three parallel beds from
+  overhead outlets. Upstream water lift remains unspecified; this is a
+  visual prototype, not a validated hydraulic design. The air pump never
+  moves water.
+- Controls: orbit, zoom, **Low oxygen (test)** switch, **Filter cleaning
+  (test)** switch, View beds, View filters, Hide grid, Pause, Reset view.
+  Active test switches display stacked simulated warnings at top-left.
+  Native X hides to the tray; tray click restores, Exit quits.
+- Safeguards preserved: negative RAF startup deltas are clamped, flow/gasp
+  phases wrap with Euclidean modulo, scene failures report an error rather
+  than silently going blank, and unmount disposal releases geometries,
+  materials, sprites, and procedural `DataTexture`s.
+- Verified on 8 December 2026: frontend build (`npm run build`), both
+  committed Node test suites (`tests/waterPipes.test.mjs` and
+  `tests/fishBehaviour.test.mjs`, 4/4 passing), and user visual review of
+  fish ripples, transparent multi-stage pipes, and clean return water. A
+  fresh Windows installer has not been built for these changes.
 - Run `npm run build` and
-  `node --experimental-strip-types --test tests/waterPipes.test.mjs`
-  from `aras-desktop/`. Use Node 24 as in the current environment.
-- Sensor ingestion, numerical simulation, alerts, educational workflows,
-  and real hardware integration are not implemented. Simulation in the
-  title and the pump indicator describe illustrative animation only.
+  `node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs`
+  from `aras-desktop/` with Node 24. The build still logs a non-failing
+  warning about a JavaScript chunk larger than 500 kB.
+- Sensor ingestion, numerical simulation service, alert history/native
+  notifications, educational workflows, and real hardware integration are
+  not implemented yet. The two toolbar switches are temporary animation
+  test controls ready to be driven by monitoring/sensor state later.
 - User prefers to check visual changes personally; do not routinely
   control the app for layout checks unless requested or needed to debug.
+- Next step: ask which feature the user wants next; the roadmap below is
+  future scope, not authorization to implement every phase. Do not restart
+  modelling or silently invent sensor interfaces, thresholds, or water lift.
 
 ARAS Desktop is a Windows desktop application for an existing ARAS
 aquaponics installation. It will recreate the physical system as a
@@ -94,8 +132,8 @@ existing prototype.
 -   **Azolla beds:** Three rectangular growing beds arranged vertically
     as a stacked shelf structure.
 -   **Filter array:** Multiple plastic cylindrical filter containers
-    connected sequentially. The array is positioned behind the Azolla
-    growing-bed structure.
+    connected sequentially. The array runs parallel alongside the far
+    side of the Azolla growing-bed structure, with aligned centres.
 -   **Air pump:** Positioned underneath the Azolla beds, with separate
     air delivery to the fish tank and beds.
 -   **Water pipes:** Carry water through filtration and Azolla treatment
@@ -117,11 +155,11 @@ and air piping. Refine the artwork after the assembly is complete.
 
 -   Use a slightly elevated, side-on view: show the sides and some of
     the tops of the components.
--   Place the beds behind the tank. Their short ends (width) face the
-    viewer, with their long dimension extending away into the scene.
-    Match the bottom blue reference sketch: tank at the left/front,
-    beds to its right and slightly behind, with their length receding
-    diagonally. The filter row runs parallel alongside the far side of
+-   Align the centres of tank, beds, and filters on world Z = -0.7.
+    Bed short ends (width) face forward, with their long dimension
+    extending away. Match the bottom blue sketch's elevated perspective,
+    incorporating the user's later centre-alignment correction.
+    The filter row runs parallel alongside the far side of
     the beds, not across the rear end. Use an elevated oblique side view
     showing the tray tops. Only filter exteriors are needed initially.
 -   Use a friendly, enhanced cartoon style suitable for educational
@@ -156,8 +194,6 @@ not pass through the air pump. - Do not draw a water connection from the
 Azolla beds into the air pump. - Keep the return-to-fish-tank route
 visible.
 
-### Air supply
-
 Water-piping implementation clarification (13 November 2026): raise all
 three beds above the tank water level so their returns drain by gravity.
 Bed feeds and tank returns end above the receiving surface with a visible
@@ -165,10 +201,17 @@ free-falling stream. The first piping pass uses three parallel beds.
 Upstream water lift/pressure remains unspecified; do not represent the
 whole closed loop as gravity-powered or use the air pump as a water pump.
 
+The tank-to-filter wastewater pipe runs near the floor, rising only at
+the filter inlet. The overhead/drop requirement applies to bed feeds and
+returns discharging into the tank, not to this wastewater route.
+
+### Air supply
+
 The air pump supplies air separately to: - The fish tank. - The Azolla
 growing beds.
 
-Requirements: - Draw two distinct air delivery paths from the pump. -
+Requirements: - Use independent air lines: one to the tank and one to
+each of the three beds (four hoses in the current model). -
 Use a different line style or colour from the water pipes. - Bubbles may
 be animated at the delivery points. - The pump does not pump water and
 is not part of the water circulation sequence.
@@ -194,9 +237,9 @@ if later requirements justify them.
 
 ### ARAS scene and visual components
 
-Build the scene from independently controllable components. Suggested
-components: - `ARASScene` - `FishTank` - `Fish` - `AzollaBeds` -
-`FilterArray` - `AirPump` - `WaterPipes` - `AirLines` - `VisualEffects`
+The active scene is `TankScene.vue`, with independent procedural model
+factories in `src/three/`. `ARASScene.vue`, `FishTank.vue`, and the other
+SVG components are the legacy prototype, not the active implementation.
 
 The illustration must not be one flattened image. Fish, water, plants,
 filters, pipes, air bubbles and indicators must be independently
