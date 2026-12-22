@@ -14,8 +14,27 @@ export function createAzollaBeds() {
     const t = THREE.MathUtils.clamp(blend, 0, 1);
     waterMaterial.color.copy(cleanBedWaterColor).lerp(murkyBedWaterColor, t);
   }
-  const leafMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
+  const leafMaterial = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    emissive: '#2c7818',
+    emissiveIntensity: 0,
+    roughness: 0.85,
+  });
   const leafGeometry = new THREE.SphereGeometry(1, 8, 6);
+  const nitrogenIonMaterial = new THREE.MeshStandardMaterial({
+    color: '#19cf3e',
+    emissive: '#0c7c22',
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+  });
+  const phosphorusIonMaterial = new THREE.MeshStandardMaterial({
+    color: '#bf26db',
+    emissive: '#75108a',
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+  });
+  const nitrogenGeometry = new THREE.OctahedronGeometry(0.068, 0);
+  const phosphorusGeometry = new THREE.SphereGeometry(0.06, 10, 8);
   const width = 4.2;
   const depth = 2.25;
   function box(parent: THREE.Object3D, name: string, size: [number, number, number],
@@ -77,6 +96,31 @@ export function createAzollaBeds() {
       }
     }
     bed.add(plants);
+
+    // Tutorial-only nutrient ions illustrating Azolla absorbing dissolved N & P from tray water.
+    const uptakeIons = Array.from({ length: 12 }, (_, ionIndex) => {
+      const isNitrogen = ionIndex % 2 === 0;
+      const ion = new THREE.Mesh(
+        isNitrogen ? nitrogenGeometry : phosphorusGeometry,
+        isNitrogen ? nitrogenIonMaterial : phosphorusIonMaterial,
+      );
+      ion.name = isNitrogen ? 'Azolla uptake ion (nitrogen)' : 'Azolla uptake ion (phosphorus)';
+      ion.castShadow = false;
+      ion.receiveShadow = false;
+      ion.visible = false;
+      bed.add(ion);
+      const col = (ionIndex % 6) - 2.5;
+      const lane = ionIndex < 6 ? -0.42 : 0.42;
+      return {
+        mesh: ion,
+        isNitrogen,
+        baseX: col * 0.56,
+        startZ: lane + (lane > 0 ? 0.35 : -0.35),
+        endZ: lane * 0.35,
+        phaseOffset: ((ionIndex * 0.17 + index * 0.29) % 1 + 1) % 1,
+      };
+    });
+
     // Named attachment points only; water pipes and separate air hoses come later.
     const ports = new THREE.Group();
     ports.name = 'Future connections';
@@ -91,7 +135,53 @@ export function createAzollaBeds() {
       port.position.set(x, 0.2, z);
       ports.add(port);
     }
-    return { bed, plants, water, ports };
+    return { bed, plants, water, ports, uptakeIons };
   });
-  return { rack, beds, setWaterMurkiness };
+
+  function updateTutorialVisuals(options: {
+    elapsed: number;
+    ionUptake: number;
+    vitality: number;
+  }) {
+    const uptake = THREE.MathUtils.clamp(options.ionUptake, 0, 1);
+    const vitality = THREE.MathUtils.clamp(options.vitality, 0, 1);
+    const t = Math.max(0, options.elapsed);
+
+    // Subtle vitality glow on the floating Azolla fronds during tutorial highlights.
+    const pulse = 0.72 + 0.28 * Math.sin(t * 2.6);
+    leafMaterial.emissiveIntensity = vitality * 0.34 * pulse;
+
+    beds.forEach(({ plants, uptakeIons }, bedIndex) => {
+      // Gentle buoyancy sway on the floating Azolla mat.
+      plants.position.y = Math.sin(t * 1.5 + bedIndex * 1.1) * 0.01 * (0.35 + vitality * 0.85);
+
+      const showIons = uptake > 0.02;
+      for (let i = 0; i < uptakeIons.length; i++) {
+        const ion = uptakeIons[i]!;
+        ion.mesh.visible = showIons;
+        if (!showIons) continue;
+
+        const phase = THREE.MathUtils.euclideanModulo(t * 0.42 + ion.phaseOffset, 1);
+        const x = ion.baseX + Math.sin(phase * Math.PI * 2 + i) * 0.14;
+        const z = THREE.MathUtils.lerp(ion.startZ, ion.endZ, phase);
+
+        // Rise gently from shallow water (0.23) into the floating Azolla fronds (0.36) as absorbed.
+        let y = 0.24 + phase * 0.06;
+        let scaleFactor = 1;
+        if (phase < 0.18) {
+          scaleFactor = phase / 0.18;
+        } else if (phase > 0.7) {
+          const absorb = (phase - 0.7) / 0.3;
+          y = 0.28 + absorb * 0.11;
+          scaleFactor = Math.max(0.001, 1 - absorb);
+        }
+
+        ion.mesh.position.set(x, y, z);
+        ion.mesh.scale.setScalar(Math.max(0.001, scaleFactor * uptake));
+        ion.mesh.rotation.set(t * 1.6 + i, t * 1.2, i * 0.5);
+      }
+    });
+  }
+
+  return { rack, beds, setWaterMurkiness, updateTutorialVisuals };
 }

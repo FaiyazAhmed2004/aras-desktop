@@ -85,9 +85,11 @@ test('transparent water pipes show progressive filtration, nutrient uptake, enla
   const f12 = countKinds(findSegment('Filter 1 → filter 2'));
   const f23 = countKinds(findSegment('Filter 2 → filter 3'));
   const f34 = countKinds(findSegment('Filter 3 → filter 4'));
+  const f45 = countKinds(findSegment('Filter 4 → filter 5'));
   assert.ok(f12.solid > f23.solid && f23.solid > f34.solid, 'solids step down across filter stages');
-  assert.equal(f34.solid, 0, 'solids cleared by final filter connector');
-  assert.ok(f34.nitrogen > 0 && f34.phosphorus > 0, 'dissolved ions remain after mechanical filtration');
+  assert.equal(f34.solid, 0, 'solids cleared by biological filtration stages');
+  assert.equal(f45.solid, 0, 'solids remain cleared entering the return filter');
+  assert.ok(f45.nitrogen > 0 && f45.phosphorus > 0, 'dissolved ions remain after filtration');
 
   const bedFeed = countKinds(findSegment('Bed 1 overhead feed'));
   const bedDrop = countKinds(findSegment('Water falling into bed 1'));

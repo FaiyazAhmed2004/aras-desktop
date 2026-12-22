@@ -24,19 +24,27 @@ older SVG prototype. Do not start another 3D modelling pass without a request.
   retained only as reference and are not the active scene.
 - Built:
   - Round transparent tank (`tank.ts`) with removable protective grid,
-    water-murkiness hook (`setWaterMurkiness`), and three stylized tilapia
-    with exposed mouth (plus hidden inner cavity) and pectoral fin joints.
-  - State-driven fish behaviour (`fishBehaviour.ts`): smooth `1.6s`
-    transitions between `'normal'` mid-water cruising and `'low'` oxygen
-    surface-gasping (rising just beneath `y = 3.0` at separated radii,
-    pitching nose-up in `'YZX'` order, sluggish drift, rhythmic mouth
-    gulping, pectoral fin sculling, and two staggered high-contrast 3D
-    torus surface ripples per fish).
+    water-murkiness hook (`setWaterMurkiness`), and three polished sculpted
+    Red Tilapia (tapered tilapia profile, procedural scale-shimmer gradient
+    `DataTexture` with clearcoat wet sheen, bevelled semi-translucent 3D
+    fins, gill covers, golden-iris catchlight eyes, and exposed mouth +
+    pectoral fin joints).
+  - State-driven fish behaviour (`fishBehaviour.ts`): dynamic autonomous
+    3D mid-water wandering (tank-crossing curves, direction reversals,
+    burst-and-glide propulsion, depth climbs/dives, turn banking, and
+    fish/wall separation) with smooth `1.6s` transitions into `'low'`
+    oxygen surface-gasping (rising smoothly from each fish's live position
+    to separated surface lanes beneath `y = 3.0`, pitching nose-up in
+    `'YZX'` order, sluggish drift, rhythmic mouth gulping, pectoral fin
+    sculling, and two staggered high-contrast 3D torus surface ripples per
+    fish).
   - Three raised Azolla trays (`azollaBeds.ts`) with `setWaterMurkiness`.
-  - Four exterior filter housings (`filters.ts`) with pulsing amber collar
-    highlight (`setMaintenanceHighlight`) when cleaning is needed; deeper
-    filter internals remain deferred until modelled after the physical
-    filtration array.
+  - Five sequential exterior filter housings (`filters.ts`: Pre-Filter,
+    1st Biomass Filter, 2nd Biomass Filter, pH Filter, Return Filter) with
+    per-stage tutorial spotlight/lift (`setTutorialFocus`) and pulsing
+    amber collar highlight (`setMaintenanceHighlight`) when cleaning is
+    needed; deeper filter internals remain deferred until modelled after
+    the physical filtration array.
   - Enlarged transparent clear-acrylic water pipes (`waterPipes.ts`,
     `PIPE_OUTER_RADIUS = 0.278`, `PIPE_WATER_RADIUS = 0.228`,
     `STREAM_WATER_RADIUS = 0.132`, no external cone markers) with
@@ -66,7 +74,10 @@ older SVG prototype. Do not start another 3D modelling pass without a request.
   moves water.
 - Controls: orbit, zoom, **Low oxygen (test)** switch, **Filter cleaning
   (test)** switch, View beds, View filters, Hide grid, Pause, Reset view.
-  Active test switches display stacked simulated warnings at top-left.
+  Both test switches use a 5-second wall-clock countdown
+  (`src/services/delayedCondition.ts`, cancellable while pending) so
+  triggers still fire if the window is hidden to the tray for notification
+  testing. Active/armed switches display stacked simulated cues at top-left.
   Native X hides to the tray; tray click restores, Exit quits.
 - Safeguards preserved: negative RAF startup deltas are clamped, flow/gasp
   phases wrap with Euclidean modulo, scene failures report an error rather
@@ -77,8 +88,34 @@ older SVG prototype. Do not start another 3D modelling pass without a request.
   `tests/fishBehaviour.test.mjs`, 4/4 passing), and user visual review of
   fish ripples, transparent multi-stage pipes, and clean return water. A
   fresh Windows installer has not been built for these changes.
+- Condition-driven notifications (`src/services/notificationService.ts` +
+  `tauri-plugin-notification` in `src-tauri/`): watches normalized system
+  conditions (`oxygenLevel`, `filterCondition`, `source`) independently of
+  the manual test switches, deduplicates unresolved incidents, labels
+  simulated alerts clearly, and dispatches native Windows toasts via
+  `send_system_notification` with truthful delivery status reporting.
+- Component inspect & animated description prototype
+  (`src/services/componentTutorial.ts` + `TankScene.vue` + `azollaBeds.ts`
+  + `airSystem.ts` + `filters.ts`): double-clicking the **Circular Fish
+  Tank**, **Azolla Growing Beds**, **Aeration Air Pump**, or **Five-Stage
+  Filter Array** smoothly pulls the selected component out and hides the
+  other assemblies so only that component is visible, switching the bottom
+  toolbar to **Play description** and **Back** (`Esc`). Playing each
+  description animates component features and critical/maintenance cases
+  (including `revealAssemblies` system-impact views for stopped aeration
+  and dirty filters) without firing real OS alert notifications.
+- Verbal walkthrough narration (`src/services/speechService.ts` +
+  `componentTutorial.ts` + `TankScene.vue` +
+  `public/audio/tutorials/*.mp3`): plays pre-generated `en-US-EmmaNeural`
+  audio clips (3 lively variations per step, 63 clips total, regenerated
+  via `scripts/generate_tutorial_audio.py`) with non-repeating rotation
+  and zero runtime AI CPU load for 6th/7th-gen i3 PCs and tablets, falling
+  back automatically to Web Speech synthesis. Synchronized with tutorial
+  steps so narration never gets cut off mid-sentence, paired with a
+  **Voice: On / Off** toolbar control, live **Speaking** indicator, and
+  instant cancellation on skip/stop/exit/tray-hide.
 - Run `npm run build` and
-  `node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs`
+  `node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs`
   from `aras-desktop/` with Node 24. The build still logs a non-failing
   warning about a JavaScript chunk larger than 500 kB.
 - Sensor ingestion, numerical simulation service, alert history/native

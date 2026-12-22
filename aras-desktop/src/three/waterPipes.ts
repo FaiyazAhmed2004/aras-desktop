@@ -675,7 +675,9 @@ export function createWaterPipes(
     'raw-waste',
   );
 
-  const filterConnectorStages: WaterQualityStage[] = ['filter-1', 'filter-2', 'filter-3'];
+  // 5-stage sequential filter connectors:
+  // 1->2 (after Pre-Filter), 2->3 (after 1st Biomass), 3->4 (after 2nd Biomass), 4->5 (after pH Filter).
+  const filterConnectorStages: WaterQualityStage[] = ['filter-1', 'filter-2', 'filter-3', 'filter-3'];
   for (let i = 1; i < housings.length; i++) {
     const previous = housings[i - 1]!.getObjectByName('Water outlet')!.getWorldPosition(new THREE.Vector3());
     const next = housings[i]!.getObjectByName('Water inlet')!.getWorldPosition(new THREE.Vector3());
@@ -684,10 +686,16 @@ export function createWaterPipes(
   }
 
   const output = housings[housings.length - 1]!.getObjectByName('Water outlet')!.getWorldPosition(new THREE.Vector3());
+  const outputClearZ = output.z - 0.34;
   const header = world(rack, [2.65, 7.6, 1.6]);
   route(
     'Filtered nutrient-bearing water → bed supply header',
-    [output, new THREE.Vector3(output.x, 7.6, output.z), header],
+    [
+      output,
+      new THREE.Vector3(output.x, output.y, outputClearZ),
+      new THREE.Vector3(output.x, 7.6, outputClearZ),
+      header,
+    ],
     'filtered-nutrients',
   );
 
