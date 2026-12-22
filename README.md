@@ -55,9 +55,10 @@ acrylic tubes with flowing inner water cores (no external cone markers)
 that visualize water quality across treatment stages: murky brown water
 with suspended waste clumps and dissolved nitrogen (green diamond) and
 phosphorus (violet sphere) ions leaving the tank, progressive solid
-removal across the four filters, clear ion-rich water feeding the Azolla
-beds, and smooth uniform translucent blue water with glossy hollow bubbles
-(no current lines) returning to the tank. Air piping has its own
+removal across the five sequential filters (Pre-Filter, 1st Biomass Filter,
+2nd Biomass Filter, pH Filter, Return Filter), clear ion-rich water feeding
+the Azolla beds, and smooth uniform translucent blue water with glossy
+hollow bubbles (no current lines) returning to the tank. Air piping has its own
 independent pump and four solid amber hoses, separate from the water pipes.
 
 `aras-desktop/src/three/waterPipes.ts` adds overhead feed outlets and six
@@ -77,7 +78,8 @@ to each bed air stone. Bubbles originate at these diffusers; Pause also
 pauses aeration animation. The pump indicator is illustrative, not a live
 hardware status reading.
 
-Four exterior-only cylindrical filter housings now live in
+Five exterior-only cylindrical filter housings (Pre-Filter, 1st Biomass
+Filter, 2nd Biomass Filter, pH Filter, and Return Filter) live in
 `aras-desktop/src/three/filters.ts`, on a shared raised platform. **View
 filters** inspects them. The tank, beds, and filter row have aligned
 centres. The beds' short ends face forward and their length extends away.
@@ -195,15 +197,58 @@ Validation commands, from `aras-desktop/` with Node 24:
 
 ``` bash
 npm run build
-node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs
+node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs
 ```
 
-Condition-driven animation passes:
-- `aras-desktop/src/three/fishBehaviour.ts` drives normal mid-water swimming
-  and low-dissolved-oxygen surface-gasping behaviour (rising beneath the
-  surface, pitching nose-up, slowing orbital drift, rhythmic mouth gulping,
-  pectoral fin sculling, and surface gasping ripples). Use the toolbar
-  **Low oxygen (test)** switch to preview the animation and simulated warning.
+Condition-driven animation, notification & tutorial passes:
+- `aras-desktop/src/services/speechService.ts` plays pre-generated
+  expressive neural voice clips (`en-US-EmmaNeural`, 3 lively variations
+  per step stored in `aras-desktop/public/audio/tutorials/`, generated via
+  `uv run --with edge-tts scripts/generate_tutorial_audio.py`) with
+  non-repeating variation rotation and zero runtime AI CPU/RAM overhead
+  for low-end PCs and tablets, falling back automatically to Web Speech
+  (`window.speechSynthesis`) if a clip is unavailable. Synchronized with
+  `componentTutorial.ts` so slides wait for narration completion, with a
+  toolbar **Voice: On / Off** toggle, live **Speaking** cue, and instant
+  cancellation on step skip, stop, exit, or hiding to the system tray.
+- `aras-desktop/src/services/componentTutorial.ts` provides a reusable
+  component tutorial engine for the **Circular Fish Tank**, **Azolla
+  Growing Beds**, **Aeration Air Pump**, and **Five-Stage Filter Array**:
+  double-click any of these components in the 3D view to smoothly pull it
+  out in isolation, switching the bottom toolbar to **Play description**
+  and **Back** (or `Esc`). The tank walkthrough demonstrates the protective
+  grid, healthy tilapia, low-oxygen surface gasping, and dirty-filter murky
+  water; the Azolla walkthrough explains what Azolla is, animates Nitrogen
+  (green) and Phosphorus (violet) ion absorption into the floating fronds,
+  highlights system benefits, and previews dirty upstream filter water; the
+  3-step air pump walkthrough animates front intake airflow, four rear
+  outlet air streams, and pulls back on Step 3 to show stopped air-stone
+  bubbles and gasping fish across the dependent tank and beds; the filter
+  array walkthrough spotlights all five stages left-to-right (Pre-Filter →
+  1st Biomass → 2nd Biomass → pH Filter → Return Filter) and pulls back to
+  show murky water circulating across the pipes, beds, and tank when
+  cleaning is due—all without triggering real OS alert notifications.
+- `aras-desktop/src/services/notificationService.ts` observes normalized
+  system conditions (`oxygenLevel`, `filterCondition`, `source`) rather than
+  UI test buttons, deduplicates unresolved alerts, tracks truthful delivery
+  outcomes, and dispatches native Windows notifications through Tauri's
+  `send_system_notification` command (`tauri-plugin-notification`). Restart
+  `npm run tauri dev` after Rust plugin changes so the native plugin loads.
+- `aras-desktop/src/services/delayedCondition.ts` provides a 5-second
+  wall-clock countdown (`DEFAULT_TEST_TRIGGER_DELAY_MS = 5000`) for both
+  toolbar test switches so you can hide the window to the system tray or
+  switch apps before the condition triggers (click again while pending to
+  cancel; turning off an active test is immediate).
+- `aras-desktop/src/three/fishBehaviour.ts` and `tank.ts` render polished
+  sculpted Red Tilapia (tapered body, iridescent scale-shimmer gradient
+  texture, bevelled translucent fins, curved gill covers, and golden-iris
+  catchlight eyes) with dynamic autonomous 3D wandering (tank-crossing
+  curves, burst-and-glide speed, depth changes, turn banking, and fish/wall
+  avoidance) plus smooth transitions into low-dissolved-oxygen surface
+  gasping (rising beneath the surface, pitching nose-up, slowing drift,
+  rhythmic mouth gulping, pectoral fin sculling, and 3D torus surface
+  ripples). Use the toolbar **Low oxygen (test)** switch to preview the
+  animation and simulated warning.
 - `aras-desktop/src/three/waterPipes.ts` (with murkiness hooks in `tank.ts`,
   `azollaBeds.ts`, and `filters.ts`) supports a **Filter cleaning (test)**
   switch and simulated warning that smoothly turns all tank, bed, pipe,
