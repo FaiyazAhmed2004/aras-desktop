@@ -114,8 +114,17 @@ older SVG prototype. Do not start another 3D modelling pass without a request.
   steps so narration never gets cut off mid-sentence, paired with a
   **Voice: On / Off** toolbar control, live **Speaking** indicator, and
   instant cancellation on skip/stop/exit/tray-hide.
+- Dual-mode **Ask ARAS** AI assistant (`src/services/aiService.ts` +
+  `src/components/AssistantPanel.vue`): supports **Auto**, **Cloud AI
+  (Wi-Fi)** (Gemini API or custom proxy for 0% local CPU/RAM load on
+  low-end PCs and tablets), **Local AI (Ollama)** (lightweight 0.5B–1.5B
+  models with `/api/tags` connection probe for capable PCs), and a
+  context-aware built-in **Offline ARAS Guide** fallback. Grounded in live
+  scene state (`oxygenLevel`, `filterCondition`, `inspectedComponent`,
+  `dataSource`), paired with read-aloud audio and a separate ⚙ settings
+  drawer so configuration stays separated from ordinary student chat.
 - Run `npm run build` and
-  `node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs`
+  `node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs tests/aiService.test.mjs`
   from `aras-desktop/` with Node 24. The build still logs a non-failing
   warning about a JavaScript chunk larger than 500 kB.
 - Sensor ingestion, numerical simulation service, alert history/native

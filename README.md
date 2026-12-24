@@ -197,10 +197,28 @@ Validation commands, from `aras-desktop/` with Node 24:
 
 ``` bash
 npm run build
-node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs
+node --experimental-strip-types --test tests/waterPipes.test.mjs tests/fishBehaviour.test.mjs tests/delayedCondition.test.mjs tests/notificationService.test.mjs tests/componentTutorial.test.mjs tests/speechService.test.mjs tests/aiService.test.mjs
 ```
 
-Condition-driven animation, notification & tutorial passes:
+Condition-driven animation, notification, tutorial & AI assistant passes:
+- `aras-desktop/src/services/aiService.ts`,
+  `aras-desktop/src/components/AssistantPanel.vue`, and
+  `aras-desktop/cloudflare-worker/` provide the **Ask ARAS** dual-mode AI
+  assistant (top-right launcher): supports **Auto** (prefers Cloud AI over
+  Wi-Fi for 0% local CPU/RAM load on 6th/7th-gen i3 PCs & tablets, fails
+  over to lightweight Local AI via Ollama such as `qwen2.5:1.5b` /
+  `llama3.2:1b` on capable PCs, and always falls back to a context-aware
+  built-in **Offline ARAS Guide**). Online Cloud mode includes one-click
+  free-tier presets (**ARAS School Proxy via Cloudflare Worker**, **Groq
+  Free Tier**, **Google Gemini Flash-Lite/Flash**, **OpenRouter `:free`**,
+  and **Custom OpenAI-Compatible**), optional primary-to-backup automatic
+  failover on HTTP `429`, in-memory response caching for identical
+  questions in the same scene state, speech-ready plain-text formatting for
+  Emma, a **Test Cloud AI** probe button, and build-time zero-config school
+  deployment via `VITE_ARAS_AI_PROXY_URL` (see
+  `aras-desktop/cloudflare-worker/README.md`).
+  Planned AI roadmap: Online Cloud Mode → Offline Mode polish → Emma neural
+  assistant voice → interactive Speech Bot.
 - `aras-desktop/src/services/speechService.ts` plays pre-generated
   expressive neural voice clips (`en-US-EmmaNeural`, 3 lively variations
   per step stored in `aras-desktop/public/audio/tutorials/`, generated via
