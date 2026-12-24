@@ -26,6 +26,7 @@ import {
   type TutorialPlayerSnapshot,
 } from '../services/componentTutorial';
 import { createSpeechService } from '../services/speechService';
+import AssistantPanel from './AssistantPanel.vue';
 
 const host = ref<HTMLDivElement>();
 const gridVisible = ref(true);
@@ -218,6 +219,16 @@ function nextDescriptionStep() {
 
 function prevDescriptionStep() {
   getActiveTutorialPlayer()?.prevStep();
+}
+
+function speakAssistantText(text: string) {
+  speechService.setEnabled(true);
+  voiceEnabled.value = speechService.isEnabled();
+  speechService.speak(text);
+}
+
+function stopAssistantSpeech() {
+  speechService.stop();
 }
 
 function toggleVoiceNarration() {
@@ -840,6 +851,15 @@ onUnmounted(() => {
         <h2 class="tutorial-title">{{ getInspectedComponentName() }} tour finished</h2>
         <p class="tutorial-body">Select <strong>Replay description</strong> to watch the animated walkthrough again, or <strong>Back</strong> to return to the full ARAS system.</p>
       </div>
+      <AssistantPanel
+        :oxygen-level="oxygenLevel"
+        :filter-condition="filterCondition"
+        :inspected-component="inspectedComponent"
+        data-source="simulation"
+        :is-speaking="voiceSpeaking"
+        :on-speak-text="voiceSupported ? speakAssistantText : undefined"
+        :on-stop-speaking="stopAssistantSpeech"
+      />
       <div class="toolbar">
         <template v-if="inspectedComponent !== null">
           <div class="caption">
